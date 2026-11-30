@@ -1,12 +1,19 @@
 name: Reconstruct verified Mac 0.1.14 assets
 on:
   workflow_dispatch:
+    inputs:
+      kind:
+        type: choice
+        required: true
+        default: zip
+        options: [zip, dmg]
 permissions:
   contents: write
 jobs:
   reconstruct:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - kind: zip
@@ -19,6 +26,7 @@ jobs:
             patch: update-dmg.patch.bsdiff
     steps:
       - name: Download previous public release and draft patch
+        if: matrix.kind == inputs.kind
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -28,9 +36,10 @@ jobs:
           gh release download v0.1.14 --repo reedington/dayroom-releases --pattern '${{ matrix.patch }}'
           echo '${{ matrix.base_sha }}  Dayroom-0.1.13-arm64.${{ matrix.kind }}' | sha256sum --check
       - name: Install delta decoder
-        if: matrix.kind == 'dmg'
+        if: matrix.kind == 'dmg' && inputs.kind == 'dmg'
         run: python -m pip install bsdiff4==1.4.4
       - name: Reconstruct the exact signed and notarized bytes
+        if: matrix.kind == inputs.kind
         run: |
           set -euo pipefail
           if [ '${{ matrix.kind }}' = zip ]; then
@@ -40,6 +49,7 @@ jobs:
           fi
           echo '${{ matrix.final_sha }}  Dayroom-0.1.14-arm64.${{ matrix.kind }}' | sha256sum --check
       - name: Upload verified bytes to the draft release only
+        if: matrix.kind == inputs.kind
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
