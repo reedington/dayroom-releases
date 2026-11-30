@@ -23,7 +23,7 @@ jobs:
           - kind: dmg
             base_sha: a34c9afa2fbfaba8160f587857f6ffa6225326abac033ebc11389d8ac8f18d6e
             final_sha: 521b63a3978b453129349f3509a8b9f00eb482737a66370fc41283b6f15c8571
-            patch: update-dmg.patch.bsdiff
+            patch: update-dmg.patch.zst
     steps:
       - name: Download previous public release and draft patch
         if: matrix.kind == inputs.kind
@@ -35,18 +35,11 @@ jobs:
           gh release download v0.1.13 --repo reedington/dayroom-releases --pattern 'Dayroom-0.1.13-arm64.${{ matrix.kind }}'
           gh release download v0.1.14 --repo reedington/dayroom-releases --pattern '${{ matrix.patch }}'
           echo '${{ matrix.base_sha }}  Dayroom-0.1.13-arm64.${{ matrix.kind }}' | sha256sum --check
-      - name: Install delta decoder
-        if: matrix.kind == 'dmg' && inputs.kind == 'dmg'
-        run: python -m pip install bsdiff4==1.4.4
       - name: Reconstruct the exact signed and notarized bytes
         if: matrix.kind == inputs.kind
         run: |
           set -euo pipefail
-          if [ '${{ matrix.kind }}' = zip ]; then
-            zstd -d -M512MB --patch-from=Dayroom-0.1.13-arm64.zip update-zip.patch.zst -o Dayroom-0.1.14-arm64.zip
-          else
-            python -c "import bsdiff4; bsdiff4.file_patch('Dayroom-0.1.13-arm64.dmg','Dayroom-0.1.14-arm64.dmg','update-dmg.patch.bsdiff')"
-          fi
+          zstd -d -M512MB --patch-from=Dayroom-0.1.13-arm64.${{ matrix.kind }} '${{ matrix.patch }}' -o Dayroom-0.1.14-arm64.${{ matrix.kind }}
           echo '${{ matrix.final_sha }}  Dayroom-0.1.14-arm64.${{ matrix.kind }}' | sha256sum --check
       - name: Upload verified bytes to the draft release only
         if: matrix.kind == inputs.kind
