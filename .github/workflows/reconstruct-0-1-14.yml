@@ -29,7 +29,7 @@ jobs:
           echo '${{ matrix.base_sha }}  Dayroom-0.1.13-arm64.${{ matrix.kind }}' | sha256sum --check
       - name: Install delta decoder
         if: matrix.kind == 'dmg'
-        run: python -m pip install bsdiff4==1.2.6
+        run: python -m pip install bsdiff4==1.4.4
       - name: Reconstruct the exact signed and notarized bytes
         run: |
           set -euo pipefail
