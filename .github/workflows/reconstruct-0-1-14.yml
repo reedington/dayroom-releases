@@ -1,4 +1,4 @@
-name: Reconstruct verified Mac 0.1.14 assets
+name: Reconstruct verified Mac 0.1.15 assets
 on:
   workflow_dispatch:
     inputs:
@@ -17,13 +17,13 @@ jobs:
       matrix:
         include:
           - kind: zip
-            base_sha: 453caa01cbba05d95f2493ce79f2800b7ae1b65c12c49938dea5e9bc374614a2
-            final_sha: 56632e82039da692cab3f2045b1aad3dfbc427e6dcf01f2d354d3b405a53a554
-            patch: update-zip.patch.zst
+            base_sha: 56632e82039da692cab3f2045b1aad3dfbc427e6dcf01f2d354d3b405a53a554
+            final_sha: 26658bf77601c5a598331f233c83d8d623c25e84c6403040ab6504a48dd200ea
+            patch: zip.zst
           - kind: dmg
-            base_sha: a34c9afa2fbfaba8160f587857f6ffa6225326abac033ebc11389d8ac8f18d6e
-            final_sha: 521b63a3978b453129349f3509a8b9f00eb482737a66370fc41283b6f15c8571
-            patch: update-dmg.patch.zst
+            base_sha: 521b63a3978b453129349f3509a8b9f00eb482737a66370fc41283b6f15c8571
+            final_sha: 626a06054e484035dd40808694945bf43162acdeb74bd97a80b98d86b6c7ba2e
+            patch: dmg.zst
     steps:
       - name: Download previous public release and draft patch
         if: matrix.kind == inputs.kind
@@ -31,21 +31,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh release view v0.1.14 --repo reedington/dayroom-releases --json isDraft --jq .isDraft)" = true
-          gh release download v0.1.13 --repo reedington/dayroom-releases --pattern 'Dayroom-0.1.13-arm64.${{ matrix.kind }}'
-          gh release download v0.1.14 --repo reedington/dayroom-releases --pattern '${{ matrix.patch }}'
-          echo '${{ matrix.base_sha }}  Dayroom-0.1.13-arm64.${{ matrix.kind }}' | sha256sum --check
+          test "$(gh release view v0.1.15 --repo reedington/dayroom-releases --json isDraft --jq .isDraft)" = true
+          gh release download v0.1.14 --repo reedington/dayroom-releases --pattern 'Dayroom-0.1.14-arm64.${{ matrix.kind }}'
+          gh release download v0.1.15 --repo reedington/dayroom-releases --pattern '${{ matrix.patch }}'
+          echo '${{ matrix.base_sha }}  Dayroom-0.1.14-arm64.${{ matrix.kind }}' | sha256sum --check
       - name: Reconstruct the exact signed and notarized bytes
         if: matrix.kind == inputs.kind
         run: |
           set -euo pipefail
-          zstd -d -M512MB --patch-from=Dayroom-0.1.13-arm64.${{ matrix.kind }} '${{ matrix.patch }}' -o Dayroom-0.1.14-arm64.${{ matrix.kind }}
-          echo '${{ matrix.final_sha }}  Dayroom-0.1.14-arm64.${{ matrix.kind }}' | sha256sum --check
+          zstd -d -M512MB --patch-from=Dayroom-0.1.14-arm64.${{ matrix.kind }} '${{ matrix.patch }}' -o Dayroom-0.1.15-arm64.${{ matrix.kind }}
+          echo '${{ matrix.final_sha }}  Dayroom-0.1.15-arm64.${{ matrix.kind }}' | sha256sum --check
       - name: Upload verified bytes to the draft release only
         if: matrix.kind == inputs.kind
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh release view v0.1.14 --repo reedington/dayroom-releases --json isDraft --jq .isDraft)" = true
-          gh release upload v0.1.14 --repo reedington/dayroom-releases 'Dayroom-0.1.14-arm64.${{ matrix.kind }}' --clobber
+          test "$(gh release view v0.1.15 --repo reedington/dayroom-releases --json isDraft --jq .isDraft)" = true
+          gh release upload v0.1.15 --repo reedington/dayroom-releases 'Dayroom-0.1.15-arm64.${{ matrix.kind }}'
