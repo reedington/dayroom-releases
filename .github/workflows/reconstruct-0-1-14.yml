@@ -33,7 +33,13 @@ jobs:
           set -euo pipefail
           test "$(gh release view v0.1.15 --repo reedington/dayroom-releases --json isDraft --jq .isDraft)" = true
           gh release download v0.1.14 --repo reedington/dayroom-releases --pattern 'Dayroom-0.1.14-arm64.${{ matrix.kind }}'
-          gh release download v0.1.15 --repo reedington/dayroom-releases --pattern '${{ matrix.patch }}'
+          if [ '${{ matrix.kind }}' = 'dmg' ]; then
+            gh release download v0.1.15 --repo reedington/dayroom-releases --pattern 'dmg.part.*'
+            cat dmg.part.* > dmg.zst
+            echo '9ad5c5f59ab419f64804784f30271eec9e8a74e56ce4b057fc150e3a4d1be3bc  dmg.zst' | sha256sum --check
+          else
+            gh release download v0.1.15 --repo reedington/dayroom-releases --pattern '${{ matrix.patch }}'
+          fi
           echo '${{ matrix.base_sha }}  Dayroom-0.1.14-arm64.${{ matrix.kind }}' | sha256sum --check
       - name: Reconstruct the exact signed and notarized bytes
         if: matrix.kind == inputs.kind
