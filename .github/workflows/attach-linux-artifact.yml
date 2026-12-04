@@ -1,0 +1,56 @@
+name: Attach verified Linux 0.1.15 artifact
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_url:
+        description: Short-lived download of the release-only x64 artifact
+        type: string
+        required: true
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and verify the release-only artifact
+        env:
+          ARTIFACT_URL: ${{ inputs.artifact_url }}
+        run: |
+          echo "::add-mask::$ARTIFACT_URL"
+          python3 - <<'PY'
+          import hashlib, os, pathlib, urllib.request, urllib.parse, zipfile
+          url=os.environ['ARTIFACT_URL']
+          parsed=urllib.parse.urlsplit(url)
+          if parsed.scheme!='https' or not parsed.hostname.endswith('.blob.core.windows.net'):
+              raise SystemExit('Unexpected artifact download host')
+          try:
+              with urllib.request.urlopen(url,timeout=120) as response, open('artifact.zip','wb') as out:
+                  total=0
+                  while True:
+                      block=response.read(1024*1024)
+                      if not block: break
+                      total+=len(block)
+                      if total>250000000: raise ValueError('Artifact too large')
+                      out.write(block)
+          except Exception:
+              raise SystemExit('Artifact download failed; request a fresh release-only URL') from None
+          data=pathlib.Path('artifact.zip').read_bytes()
+          if hashlib.sha256(data).hexdigest()!='aca18bf362ac1e6c024fb08275b9ea9937c733018afb88042f4a9159fee7a340':
+              raise SystemExit('Artifact checksum mismatch')
+          expected={'Dayroom-0.1.15-linux-x64.deb','Dayroom-0.1.15-linux-x64.tar.gz','SHA256SUMS.txt','build-manifest.json'}
+          with zipfile.ZipFile('artifact.zip') as archive:
+              if set(archive.namelist())!=expected or archive.testzip():raise SystemExit('Unexpected artifact contents')
+              archive.extractall('verified')
+          for line in pathlib.Path('verified/SHA256SUMS.txt').read_text().splitlines():
+              digest,name=line.split()
+              if name not in expected or hashlib.sha256(pathlib.Path('verified',name).read_bytes()).hexdigest()!=digest:
+                  raise SystemExit('Package checksum mismatch')
+          print('Artifact and package hashes verified')
+          PY
+      - name: Attach exact verified packages to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh release view v0.1.15-linux -R reedington/dayroom-releases --json isDraft --jq .isDraft)" = true
+          gh release upload v0.1.15-linux -R reedington/dayroom-releases verified/Dayroom-0.1.15-linux-x64.deb verified/Dayroom-0.1.15-linux-x64.tar.gz
